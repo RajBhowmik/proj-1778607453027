@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  passwordHash String
+  name         String
+  role         String        @default("operator")
+  createdAt    DateTime      @default(now())
+  robots       Robot[]
+  tasks        Task[]
+  fleets       Fleet[]
+  gripProfiles GripProfile[]
+}
+
+model Robot {
+  id              String            @id @default(uuid())
+  name            String
+  type            String            @default("arm")
+  status          String            @default("idle")
+  industry        String            @default("logistics")
+  ipAddress       String?
+  firmwareVersion String?
+  lastPing        DateTime?
+  userId          String
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt       DateTime          @default(now())
+  sensors         Sensor[]
+  gripProfiles    GripProfile[]
+  taskSteps       TaskStep[]
+  fleetAssignments FleetAssignment[]
+}
+
+model Task {
+  id          String     @id @default(uuid())
+  name        String
+  description String?
+  status      String     @default("draft")
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  steps       TaskStep[]
+}
+
+model TaskStep {
+  id         String   @id @default(uuid())
+  taskId     String
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  robotId    String?
+  robot      Robot?   @relation(fields: [robotId], references: [id], onDelete: SetNull)
+  order      Int
+  action     String
+  parameters Json     @default("{}")
+  createdAt  DateTime @default(now())
+}
+
+model Sensor {
+  id        String          @id @default(uuid())
+  robotId   String
+  robot     Robot           @relation(fields: [robotId], references: [id], onDelete: Cascade)
+  type      String
+  name      String
+  status    String          @default("active")
+  config    Json?
+  createdAt DateTime        @default(now())
+  readings  SensorReading[]
+}
+
+model SensorReading {
+  id            String   @id @default(uuid())
+  sensorId      String
+  sensor        Sensor   @relation(fields: [sensorId], references: [id], onDelete: Cascade)
+  value         Json
+  collisionRisk Float    @default(0)
+  timestamp     DateTime @default(now())
+}
+
+model GripProfile {
+  id           String   @id @default(uuid())
+  robotId      String
+  robot        Robot    @relation(fields: [robotId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  gripForce    Float
+  gripSpeed    Float
+  fingerSpread Float
+  adaptiveMode Boolean  @default(true)
+  objectType   String?
+  createdAt    DateTime @default(now())
+}
+
+model Fleet {
+  id          String            @id @default(uuid())
+  name        String
+  description String?
+  syncMode    String            @default("manual")
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime          @default(now())
+  assignments FleetAssignment[]
+}
+
+model FleetAssignment {
+  id         String   @id @default(uuid())
+  fleetId    String
+  fleet      Fleet    @relation(fields: [fleetId], references: [id], onDelete: Cascade)
+  robotId    String
+  robot      Robot    @relation(fields: [robotId], references: [id], onDelete: Cascade)
+  role       String   @default("worker")
+  syncStatus String   @default("synced")
+  createdAt  DateTime @default(now())
+
+  @@unique([fleetId, robotId])
+}
